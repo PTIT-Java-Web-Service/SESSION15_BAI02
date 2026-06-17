@@ -1,0 +1,17 @@
+Phần 1 - Phân tích logic:
+
+1. Sự khác biệt cơ bản giữa cơ chế bảo vệ CSRF dành cho ứng dụng web truyền thống (session-based) và ứng dụng REST API (stateless/token-based):
+   - Ứng dụng Web truyền thống (Session-based):
+     + Cơ chế xác thực: Sử dụng Session Cookie (như JSESSIONID). Khi người dùng đăng nhập thành công, Server lưu thông tin session và trả về một cookie định danh. Trình duyệt của client sẽ tự động lưu và tự động đính kèm cookie này vào mọi request tiếp theo gửi đến domain đó.
+     + Nguy cơ CSRF: Vì trình duyệt tự động đính kèm cookie xác thực trên các request xuyên trang (cross-site requests), kẻ tấn công có thể lừa nạn nhân truy cập một trang web độc hại và gửi các request giả mạo (như chuyển tiền, đổi mật khẩu) đến ứng dụng mục tiêu. Trình duyệt vẫn sẽ gửi kèm session cookie hợp lệ, khiến server thực thi hành động độc hại đó.
+     + Cách bảo vệ: Sử dụng CSRF Token (đồng bộ token). Server tạo ra một token ngẫu nhiên gắn liền với session của người dùng. Mỗi request thay đổi trạng thái (POST, PUT, DELETE) từ client bắt buộc phải đính kèm token này (trong form hidden field hoặc header). Vì trang web độc hại từ domain khác không thể đọc được token này, request giả mạo sẽ thiếu CSRF token và bị server từ chối.
+   
+   - Ứng dụng REST API (Stateless/Token-based):
+     + Cơ chế xác thực: Không trạng thái (stateless), không duy trì session trên server. Xác thực dựa trên Token (như JWT, OAuth2). Client (mobile app, single-page application) tự quản lý token (lưu trong LocalStorage, SessionStorage hoặc Secure Storage trên thiết bị di động). Client phải chủ động đính kèm token này vào HTTP Header của từng request (ví dụ: `Authorization: Bearer <token>`).
+     + Nguy cơ CSRF: Trình duyệt hoặc client HTTP trên thiết bị di động KHÔNG tự động đính kèm các header tự định nghĩa này khi thực hiện các liên kết xuyên trang. Do đó, kẻ tấn công không thể thực hiện cuộc tấn công CSRF vì họ không thể lấy và đính kèm token được lưu trữ thủ công trong thiết bị client vào request.
+     + Cách bảo vệ: Vì luồng hoạt động này miễn nhiễm với CSRF truyền thống, việc bật kiểm tra CSRF token dựa trên session cookie là không cần thiết và gây lỗi 403 Forbidden cho các client hợp lệ. Do đó, việc vô hiệu hóa CSRF (hoặc cấu hình dùng CookieCsrfTokenRepository) là phương án phù hợp.
+
+2. Tại sao việc vô hiệu hóa CSRF một cách mù quáng (ví dụ: áp dụng cho cả ứng dụng web truyền thống) có thể dẫn đến lỗ hổng bảo mật nghiêm trọng:
+   - Nếu một ứng dụng Web truyền thống xác thực bằng session cookie mà lại tắt (disable) CSRF protection, ứng dụng đó sẽ hoàn toàn không có cơ chế phòng thủ trước tấn công Cross-Site Request Forgery.
+   - Kẻ tấn công có thể xây dựng một trang web giả mạo và dụ dỗ người dùng (đang đăng nhập trên hệ thống thật) click vào một đường link hoặc truy cập trang web độc hại của họ. Trình duyệt của người dùng sẽ tự động gửi request kèm theo session cookie xác thực đến ứng dụng thật.
+   - Vì CSRF đã bị tắt, server sẽ xử lý request độc hại đó giống như một request bình thường của người dùng hợp lệ, dẫn đến việc kẻ tấn công có thể thay đổi mật khẩu tài khoản, thực hiện giao dịch tài chính, hoặc xóa dữ liệu của nạn nhân mà nạn nhân không hề hay biết.
